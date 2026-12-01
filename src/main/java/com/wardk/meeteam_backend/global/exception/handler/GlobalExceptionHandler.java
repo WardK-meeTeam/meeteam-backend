@@ -3,6 +3,8 @@ package com.wardk.meeteam_backend.global.exception.handler;
 import com.wardk.meeteam_backend.global.exception.CustomException;
 import com.wardk.meeteam_backend.global.response.ErrorCode;
 import com.wardk.meeteam_backend.global.response.ErrorResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -78,6 +80,25 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+
+    /**
+     * 4-1) 요청 파라미터(@RequestParam/@PathVariable 등) 제약 위반을 400 에러로 처리
+     * (@Validated + @Min/@Max 등에서 발생하는 ConstraintViolationException)
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolationException(ConstraintViolationException e) {
+        log.error("ConstraintViolationException 발생: {}", e.getMessage());
+
+        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;  // BAD_REQUEST (400)
+
+        String errorMessage = e.getConstraintViolations().stream()
+                .findFirst()
+                .map(ConstraintViolation::getMessage)
+                .orElse("입력값이 올바르지 않습니다.");
+
+        ErrorResponse response = ErrorResponse.getResponse(errorCode.getCode(), errorMessage);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
 
     /**
      * 5) 업로드 파일 크기 초과 처리 (멀티파트 한도 초과)

@@ -26,7 +26,8 @@ public class ApplicationSearchRepositoryImpl implements ApplicationSearchReposit
     private EntityManager em;
 
     @Override
-    public List<ProjectApplication> search(Long projectId,
+    public List<ProjectApplication>
+    search(Long projectId,
                                            List<ApplicationSearchRequest.FilterCondition> filters) {
         StringBuilder jpql = new StringBuilder("""
                 SELECT DISTINCT a FROM ProjectApplication a
