@@ -56,3 +56,9 @@ docs/ui
 docs/uechann
 ### Load test ###
 loadtest/tokens.json
+loadtest/.apply-one-cursor
+loadtest/skew/
+
+### Local-only docs & study materials ###
+docs/
+/img.png
