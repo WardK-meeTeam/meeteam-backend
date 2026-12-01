@@ -11,6 +11,7 @@ import com.wardk.meeteam_backend.domain.qna.repository.QnaAnswerRepository;
 import com.wardk.meeteam_backend.global.exception.CustomException;
 import com.wardk.meeteam_backend.global.response.ErrorCode;
 import com.wardk.meeteam_backend.web.qna.dto.response.ProjectQnaResponse;
+import com.wardk.meeteam_backend.web.qna.dto.response.ProjectQnaSummaryResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -45,6 +46,23 @@ public class ProjectQnaService {
 
         Page<ProjectQna> qnaPage = projectQnaRepository.findByProjectIdWithQuestioner(projectId, pageable);
         return qnaPage.map(qna -> ProjectQnaResponse.fromWithSecretMasking(qna, leaderId, viewerId));
+    }
+
+    /**
+     * Q&A 요약 조회 (프로젝트 정보 + 질문/댓글 개수)
+     *
+     * <p>개수는 Project 엔티티에 별도 컬럼으로 저장하지 않고,
+     * 조회 시점에 count 쿼리로 집계합니다.</p>
+     */
+    @Transactional(readOnly = true)
+    public ProjectQnaSummaryResponse getQnaSummary(Long projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new CustomException(ErrorCode.PROJECT_NOT_FOUND));
+
+        long questionCount = projectQnaRepository.countByProjectId(projectId);
+        long answerCount = qnaAnswerRepository.countByProjectQnaProjectId(projectId);
+
+        return ProjectQnaSummaryResponse.of(project, questionCount, answerCount);
     }
 
     /**
@@ -88,7 +106,7 @@ public class ProjectQnaService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
         QnaAnswer answer = QnaAnswer.create(qna, writer, answerContent);
-        qnaAnswerRepository.save(answer);
+        qnaAnswerRepository.save(answer); /// 댓글 등록.
         qna.addAnswer(answer);
 
         log.info("Q&A 답변 등록 - projectId: {}, qnaId: {}, writerId: {}, isLeader: {}",
