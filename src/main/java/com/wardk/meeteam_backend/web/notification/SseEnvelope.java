@@ -9,9 +9,9 @@ import lombok.Getter;
 import java.time.LocalDateTime;
 
 /**
- * SSE 전송 및 재연결 캐시에 사용하는 이벤트 봉투(envelope).
+ * SSE 전송에 사용하는 이벤트 봉투(envelope).
  *
- * <p>Redis 캐시 round-trip을 위해 Jackson 역직렬화가 가능해야 한다.
+ * <p>Redis Pub/Sub round-trip을 위해 Jackson 역직렬화가 가능해야 한다.
  * {@code final} 필드 + 빌더만으로는 컴파일 {@code -parameters} 플래그에 의존하므로,
  * {@link JsonCreator}로 생성자 바인딩을 명시하여 빌드 설정과 무관하게 안정적으로 복원되도록 한다.</p>
  */

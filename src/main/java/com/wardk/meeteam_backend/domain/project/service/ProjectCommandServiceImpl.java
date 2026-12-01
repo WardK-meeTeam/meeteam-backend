@@ -5,8 +5,8 @@ import com.wardk.meeteam_backend.domain.job.entity.JobPosition;
 import com.wardk.meeteam_backend.domain.job.repository.JobPositionRepository;
 import com.wardk.meeteam_backend.domain.member.entity.Member;
 import com.wardk.meeteam_backend.domain.member.repository.MemberRepository;
-import com.wardk.meeteam_backend.domain.notification.ProjectEndEvent;
-import com.wardk.meeteam_backend.domain.notification.entity.NotificationType;
+import com.wardk.meeteam_backend.domain.notification.NotificationEvent;
+import com.wardk.meeteam_backend.domain.notification.entity.Notification;
 import com.wardk.meeteam_backend.domain.notification.service.NotificationSaveService;
 import com.wardk.meeteam_backend.domain.project.entity.Project;
 import com.wardk.meeteam_backend.domain.project.repository.ProjectRepository;
@@ -28,7 +28,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -110,19 +109,9 @@ public class ProjectCommandServiceImpl implements ProjectCommandService {
                 .map(pm -> pm.getMember())
                 .toList();
 
-        notificationSaveService.saveForProjectEnd(project, members);
+        List<Notification> notifications = notificationSaveService.saveForProjectEnd(project, members);
 
-        List<Long> membersId = members.stream()
-                .map(Member::getId)
-                .toList();
-
-        eventPublisher.publishEvent(new ProjectEndEvent(
-                NotificationType.PROJECT_END,
-                membersId,
-                projectId,
-                project.getName(),
-                LocalDate.now()
-        ));
+        eventPublisher.publishEvent(NotificationEvent.of(notifications));
 
         log.info("프로젝트 삭제 완료 - projectId: {}, requesterEmail: {}", projectId, requesterEmail);
 

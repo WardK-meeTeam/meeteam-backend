@@ -27,7 +27,7 @@ public class SseEventPublisher {
             redisObjectTemplate.convertAndSend(SSE_CHANNEL, message);
         } catch (Exception e) {
             // 발행 실패가 비즈니스 로직/트랜잭션에 영향을 주지 않도록 격리한다.
-            // 사용자는 재연결 시 Redis 이벤트 캐시 replay로 누락분을 복구한다.
+            // 사용자는 재연결 시 Last-Event-ID 기반 DB replay로 누락분을 복구한다.
             log.error("[알림] SSE publish 실패 - receiver: {}, eventId: {}, error: {}",
                     message.getReceiverId(), message.getEventId(), e.getMessage());
         }
