@@ -88,16 +88,19 @@ public class NotificationSaveService {
      * @param applicant      지원자
      * @param project        지원한 프로젝트
      * @param applicationId  지원서 ID
+     * @return 저장된 알림 목록 (팀장 알림, 지원자 알림)
      */
-    public void saveForApply(Member projectCreator, Member applicant,
-                             Project project, Long applicationId) {
+    public List<Notification> saveForApply(Member projectCreator, Member applicant,
+                                           Project project, Long applicationId) {
         // 팀장에게 지원 알림
-        save(projectCreator, project, applicant.getId(),
+        Notification creatorNotification = save(projectCreator, project, applicant.getId(),
                 NotificationType.PROJECT_APPLY, applicationId);
 
         // 지원자에게 지원 완료 알림
-        save(applicant, project, applicant.getId(),
+        Notification applicantNotification = save(applicant, project, applicant.getId(),
                 NotificationType.PROJECT_MY_APPLY, applicationId);
+
+        return List.of(creatorNotification, applicantNotification);
     }
 
     /**
@@ -107,10 +110,11 @@ public class NotificationSaveService {
      * @param project         프로젝트
      * @param projectCreatorId 프로젝트 생성자 ID
      * @param applicationId   지원서 ID
+     * @return 저장된 알림
      */
-    public void saveForApprove(Member applicant, Project project,
-                               Long projectCreatorId, Long applicationId) {
-        save(applicant, project, projectCreatorId,
+    public Notification saveForApprove(Member applicant, Project project,
+                                       Long projectCreatorId, Long applicationId) {
+        return save(applicant, project, projectCreatorId,
                 NotificationType.PROJECT_APPROVE, applicationId);
     }
 
@@ -121,10 +125,11 @@ public class NotificationSaveService {
      * @param project         프로젝트
      * @param projectCreatorId 프로젝트 생성자 ID
      * @param applicationId   지원서 ID
+     * @return 저장된 알림
      */
-    public void saveForReject(Member applicant, Project project,
-                              Long projectCreatorId, Long applicationId) {
-        save(applicant, project, projectCreatorId,
+    public Notification saveForReject(Member applicant, Project project,
+                                      Long projectCreatorId, Long applicationId) {
+        return save(applicant, project, projectCreatorId,
                 NotificationType.PROJECT_REJECT, applicationId);
     }
 }

@@ -19,24 +19,14 @@ public class NotificationListener {
     /**
      * 트랜잭션 커밋 이후 발행된 NotificationEvent를 비동기로 수신하여 처리하는 메서드입니다.
      *
-     * @param e 알림 이벤트 객체 (수신자 ID, 발신자 ID, 프로젝트 ID, 알림 유형 포함)
+     * @param e 알림 이벤트 객체 (저장된 Notification PK 목록 포함)
      *
-     * NotificationEvent 객체를 SSENotificationService에 넘겨서
-     * 해당 서비스의 트랜잭션 내에서 엔티티 조회가 이루어지도록 합니다.
-     * 이렇게 하면 @Async로 인한 영속성 컨텍스트 분리 문제를 해결할 수 있습니다.
+     * 알림 엔티티는 원본 트랜잭션에서 이미 저장·커밋된 상태이므로,
+     * SSENotificationService가 PK로 조회하여 SSE 전송만 수행합니다.
      */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(NotificationEvent e) {
-        // 엔티티 조회를 SSENotificationService로 위임
-        notificationService.notify(e);
-    }
-
-
-    // 프로젝트 삭제시
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void on(ProjectEndEvent e) {
         notificationService.notify(e);
     }
 }
