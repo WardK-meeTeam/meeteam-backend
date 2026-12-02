@@ -3,6 +3,7 @@ package com.wardk.meeteam_backend.domain.notification.service;
 
 import com.wardk.meeteam_backend.domain.member.entity.Member;
 import com.wardk.meeteam_backend.domain.member.repository.MemberRepository;
+import com.wardk.meeteam_backend.domain.notification.entity.Notification;
 import com.wardk.meeteam_backend.domain.notification.repository.EmitterRepository;
 import com.wardk.meeteam_backend.domain.notification.repository.NotificationRepository;
 import com.wardk.meeteam_backend.global.exception.CustomException;
@@ -10,10 +11,11 @@ import com.wardk.meeteam_backend.global.response.ErrorCode;
 import com.wardk.meeteam_backend.web.notification.SseEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.util.StringUtils.hasText;
@@ -25,10 +27,17 @@ public class NotificationSubscribeService {
 
     private static final long DEFAULT_TIMEOUT = 60L * 60L * 1000L; // 1h
 
+    /**
+     * 재연결 replay 시 한 번에 재전송할 최대 알림 수.
+     * 아주 오래된 Last-Event-ID로 재연결해도 대량 전송이 일어나지 않도록 상한을 둔다.
+     */
+    private static final int REPLAY_MAX_COUNT = 100;
+
     private final NotificationRepository notificationRepository;
     private final EmitterRepository emitterRepository;
     private final MemberRepository memberRepository;
     private final SseEmitterSender emitterSender;
+    private final SseEnvelopeFactory envelopeFactory;
 
     // ====== 구독 ======
     // emitter 를 client 에게 반환 ( 서버로 부터 이벤트를 client 가 받을 수 있게 된다.)
@@ -57,13 +66,11 @@ public class NotificationSubscribeService {
         sendPing(emitterId, emitter);
 
 
-        // ── 재연결: Last-Event-ID 이후의 미수신 이벤트 재전송 (ZSET score 범위 조회)
+        // ── 재연결: Last-Event-ID(마지막 수신 알림 PK) 이후의 알림을 DB에서 조회해 재전송
         if (hasText(lastEventId)) {
-            long afterSeq = extractSeq(lastEventId);
-            if (afterSeq != Long.MIN_VALUE) {
-                Map<String, Object> cachedEvents =
-                        emitterRepository.findEventCacheAfterByMemberId(String.valueOf(memberId), afterSeq); // Redis에서 순서대로 Map
-                cachedEvents.forEach((eid, payload) -> sendReplay(emitterId, emitter, eid, payload)); // 이벤트명(name) 포함 재전송
+            Long lastNotificationId = parseNotificationId(lastEventId);
+            if (lastNotificationId != null) {
+                replayMissedNotifications(emitterId, emitter, memberId, lastNotificationId);
             } else {
                 log.warn("Skip replay due to non-numeric Last-Event-ID: {}", lastEventId);
             }
@@ -85,38 +92,42 @@ public class NotificationSubscribeService {
                 .data("connected"));
     }
 
+    /**
+     * 놓친 알림을 DB에서 조회해 재전송한다.
+     * 알림은 발행 시점에 이미 DB에 저장되어 있으므로(영구 저장소가 곧 replay 소스),
+     * 별도의 이벤트 캐시 없이 PK 범위 조회만으로 누락분을 복구할 수 있다.
+     */
+    private void replayMissedNotifications(String emitterId, SseEmitter emitter,
+                                           Long memberId, Long lastNotificationId) {
+        List<Notification> missed = notificationRepository.findMissedAfterId(
+                memberId, lastNotificationId, PageRequest.of(0, REPLAY_MAX_COUNT));
+
+        missed.forEach(notification -> sendReplay(emitterId, emitter, notification));
+    }
 
     /**
-     * eventId("{memberId}_{seq}")에서 seq(정렬용 단조 증가 값)를 추출한다.
-     * 형식이 올바르지 않으면 {@link Long#MIN_VALUE}를 반환해 replay를 건너뛴다.
+     * 알림 하나를 SSE 이벤트로 재전송한다.
+     * 단일 알림의 문제가 구독(연결) 전체를 깨뜨리지 않도록 방어적으로 처리한다.
      */
-    private long extractSeq(String eventId) {
-        if (eventId == null || eventId.isBlank()) return Long.MIN_VALUE;
-        int idx = eventId.lastIndexOf('_');
-        String numeric = (idx >= 0 && idx + 1 < eventId.length())
-                ? eventId.substring(idx + 1)
-                : eventId;
+    private void sendReplay(String emitterId, SseEmitter emitter, Notification notification) {
         try {
-            return Long.parseLong(numeric);
-        } catch (NumberFormatException e) {
-            log.warn("Invalid eventId format (suffix not numeric): {}", eventId);
-            return Long.MIN_VALUE;
+            SseEnvelope<Object> envelope = envelopeFactory.create(notification);
+            emitterSender.send(emitterId, emitter,
+                    String.valueOf(notification.getId()), notification.getType().name(), envelope);
+        } catch (Exception e) {
+            log.warn("Skip replay for notification {} - error: {}", notification.getId(), e.getMessage());
         }
     }
 
-
     /**
-     * 캐시된 이벤트를 재전송한다.
-     *
-     * <p>역직렬화 결과가 기대한 타입이 아니거나 비어 있어도 해당 이벤트만 건너뛴다.
-     * 단일 이벤트의 문제가 구독(연결) 전체를 깨뜨리지 않도록 방어적으로 처리한다.</p>
+     * Last-Event-ID(= Notification PK, 숫자)를 파싱한다.
+     * 형식이 올바르지 않으면 null을 반환해 replay를 건너뛴다.
      */
-    private void sendReplay(String emitterId, SseEmitter emitter, String eventId, Object data) {
-        if (data instanceof SseEnvelope<?> env && env.getType() != null) {
-            emitterSender.send(emitterId, emitter, eventId, env.getType().name(), data);
-        } else {
-            log.warn("Skip replay for event {} - unexpected cached type: {}",
-                    eventId, data != null ? data.getClass().getName() : "null");
+    private Long parseNotificationId(String lastEventId) {
+        try {
+            return Long.parseLong(lastEventId.trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

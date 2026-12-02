@@ -1,7 +1,6 @@
 package com.wardk.meeteam_backend.web.notification.context;
 
-import com.wardk.meeteam_backend.domain.member.entity.Member;
-import com.wardk.meeteam_backend.domain.notification.NotificationEvent;
+import com.wardk.meeteam_backend.domain.notification.entity.Notification;
 import com.wardk.meeteam_backend.domain.project.entity.Project;
 import lombok.Builder;
 import lombok.Getter;
@@ -29,29 +28,24 @@ public class NotificationContext {
     private final LocalDate occurredAt;
 
     /**
-     * NotificationEvent와 조회한 엔티티로부터 컨텍스트 생성
+     * 저장된 Notification 엔티티로부터 컨텍스트 생성.
+     *
+     * <p>실시간 전송과 재연결 replay가 모두 이 메서드를 사용하므로,
+     * 언제 만들어도 같은 알림이면 같은 payload가 나온다.
+     * occurredAt은 알림 저장 시각(createdAt) 기준이다.</p>
      */
-    public static NotificationContext of(NotificationEvent event, Project project, Member actor) {
+    public static NotificationContext from(Notification notification, String actorName) {
+        Project project = notification.getProject();
         return NotificationContext.builder()
-                .receiverId(event.getReceiverId())
-                .projectId(event.getProjectId())
-                .actorId(event.getActorId())
-                .applicationId(event.getApplicationId())
+                .receiverId(notification.getReceiver().getId())
+                .projectId(project != null ? project.getId() : null)
+                .actorId(notification.getActorId())
+                .applicationId(notification.getApplicationId())
                 .projectName(project != null ? project.getName() : null)
-                .actorName(actor != null ? actor.getRealName() : null)
-                .occurredAt(LocalDate.now())
-                .build();
-    }
-
-    /**
-     * PROJECT_ENDED 이벤트용 컨텍스트 생성
-     */
-    public static NotificationContext forProjectEnded(Long receiverId, Long projectId, String projectName) {
-        return NotificationContext.builder()
-                .receiverId(receiverId)
-                .projectId(projectId)
-                .projectName(projectName)
-                .occurredAt(LocalDate.now())
+                .actorName(actorName)
+                .occurredAt(notification.getCreatedAt() != null
+                        ? notification.getCreatedAt().toLocalDate()
+                        : LocalDate.now())
                 .build();
     }
 }
