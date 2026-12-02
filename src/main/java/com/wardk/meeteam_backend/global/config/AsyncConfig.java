@@ -33,20 +33,26 @@ public class AsyncConfig implements AsyncConfigurer {
      * 프로젝트 누적 지원 수 증가 전용 executor.
      * <p>
      * UPDATE가 핫 프로젝트 행 X-lock에서 직렬화되므로 스레드를 늘려도 처리량이 늘지 않는다.
-     * 대신 큐를 크게 잡아 버스트 유입을 흡수하고, 큐가 가득 차면 호출 스레드가 직접
-     * 실행(CallerRunsPolicy)해 카운트 유실(TaskRejectedException)을 막는다.
+     * 큐는 수 초 분량의 버스트만 흡수하도록 잡는다 — 인메모리 큐라 크게 잡을수록
+     * 서버 다운 시 유실 창과 카운터 지연만 커진다. 큐가 가득 차면 해당 건은 버린다
+     * (카운터는 통계성 값이라 과부하 시 일부 유실을 허용). AbortPolicy를 쓰면
+     * AFTER_COMMIT 제출 시점의 TaskRejectedException이 요청 스레드로 전파되어
+     * 지원서는 저장됐는데 응답은 500이 되므로 예외 없이 드랍한다.
      */
     @Bean(name = "applicationCountExecutor")
     public Executor applicationCountExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(2);
         executor.setMaxPoolSize(2);
-        executor.setQueueCapacity(20000);
+        executor.setQueueCapacity(1000);
         executor.setThreadNamePrefix("app-count-");
-        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
         executor.initialize();
         return executor;
     }
+
+
+
 
     @Bean(name = "asyncTaskExecutor")
     public Executor asyncTaskExecutor() {
