@@ -1,79 +1,42 @@
 package com.wardk.meeteam_backend.acceptance.cucumber.factory;
 
-
-import com.wardk.meeteam_backend.domain.job.entity.JobPositionCode;
-import com.wardk.meeteam_backend.domain.job.repository.JobPositionRepository;
 import com.wardk.meeteam_backend.domain.member.entity.Member;
 import com.wardk.meeteam_backend.domain.member.repository.MemberRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import com.wardk.meeteam_backend.fixture.MemberFixture;
+import com.wardk.meeteam_backend.global.util.JwtUtil;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 테스트용 Member 데이터 생성 Factory
+ * 인수 테스트용 회원 생성 및 인증 토큰 발급 헬퍼.
+ *
+ * <p>세종대 포털 인증은 외부 시스템에 의존하므로 테스트에서 직접 호출할 수 없다.
+ * 대신 회원을 DB에 직접 저장한 뒤 {@link JwtUtil#createAccessToken(Member)}로
+ * 액세스 토큰을 발급한다. {@code JwtFilter}는 토큰의 email로 회원을 조회하므로
+ * 실제 로그인 흐름과 동일하게 인증이 동작한다.
  */
 @Component
+@RequiredArgsConstructor
 public class MemberFactory {
 
-    @Autowired
-    private MemberRepository memberRepository;
-
-    @Autowired
-    private JobPositionRepository jobPositionRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final MemberRepository memberRepository;
+    private final JwtUtil jwtUtil;
 
     /**
-     * 기본 회원 생성
+     * 이름으로 회원을 생성(이미 있으면 재사용)하고 저장된 엔티티를 반환한다.
+     * 이름에서 결정적 학번을 파생하여 실제 가입과 동일한 형태({@code 학번@sju.ac.kr})로 만든다.
      */
-    public Member create(String name) {
-        return create(name, toEmail(name), "password123");
+    public Member createMember(String name) {
+        String studentId = MemberFixture.studentIdOf(name);
+        String email = studentId + "@sju.ac.kr";
+        return memberRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseGet(() -> memberRepository.save(MemberFixture.withStudentId(studentId, name)));
     }
 
     /**
-     * 이메일 지정 회원 생성
+     * 회원의 액세스 토큰을 발급한다.
      */
-    public Member create(String name, String email) {
-        return create(name, email, "password123");
-    }
-
-    /**
-     * 상세 정보 지정 회원 생성
-     */
-    public Member create(String name, String email, String password) {
-        Member member = Member.createForTest(email, name, passwordEncoder.encode(password));
-        jobPositionRepository.findByCode(JobPositionCode.JAVA_SPRING)
-                .ifPresent(member::addJobPosition);
-        return memberRepository.save(member);
-    }
-
-    // OAuth 기능 제거됨 (2026-04-27) - 일반 회원으로 대체
-    public Member createOAuthMember(String name, String email, String provider, String providerId) {
-        // OAuth 회원 대신 일반 회원으로 생성
-        return create(name, email, "oauth-password");
-    }
-
-    /**
-     * 이름으로 회원 조회 또는 생성
-     */
-    public Member findOrCreate(String name) {
-        String email = toEmail(name);
-        return memberRepository.findByEmail(email)
-                .orElseGet(() -> create(name, email));
-    }
-
-    /**
-     * 이름을 이메일로 변환
-     */
-    private String toEmail(String name) {
-        return switch (name) {
-            case "홍길동" -> "hong@example.com";
-            case "김철수" -> "kim@example.com";
-            case "이영희" -> "lee@example.com";
-            case "박지민" -> "park@example.com";
-            case "새사용자" -> "new@example.com";
-            default -> "user" + Math.abs(name.hashCode()) + "@example.com";
-        };
+    public String issueAccessToken(Member member) {
+        return jwtUtil.createAccessToken(member);
     }
 }
