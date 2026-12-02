@@ -6,6 +6,7 @@ import com.wardk.meeteam_backend.web.auth.dto.CustomSecurityUserDetails;
 import com.wardk.meeteam_backend.web.qna.dto.request.QnaAnswerRequest;
 import com.wardk.meeteam_backend.web.qna.dto.request.QnaQuestionRequest;
 import com.wardk.meeteam_backend.web.qna.dto.response.ProjectQnaResponse;
+import com.wardk.meeteam_backend.web.qna.dto.response.ProjectQnaSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -54,6 +55,16 @@ public class ProjectQnaController {
         Long viewerId = userDetails != null ? userDetails.getMemberId() : null;
         Page<ProjectQnaResponse> qnaList = projectQnaService.getQnaList(projectId, pageable, viewerId);
         return SuccessResponse.onSuccess(qnaList);
+    }
+
+    @Operation(
+            summary = "Q&A 요약 조회",
+            description = "프로젝트 기본 정보와 질문/댓글(답변) 개수를 조회합니다. 개수는 조회 시점에 count 쿼리로 집계됩니다."
+    )
+    @GetMapping("/summary")
+    public SuccessResponse<ProjectQnaSummaryResponse> getQnaSummary(@PathVariable Long projectId) {
+        ProjectQnaSummaryResponse response = projectQnaService.getQnaSummary(projectId);
+        return SuccessResponse.onSuccess(response);
     }
 
     @Operation(

@@ -94,16 +94,6 @@ public class Project extends BaseEntity {
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RecruitmentState> recruitments = new ArrayList<>();
 
-    public void increaseLike() {
-        this.likeCount++;
-    }
-
-    public void decreaseLike() {
-        if (this.likeCount > 0) {
-            this.likeCount--;
-        }
-    }
-
     @Builder
     public Project(
             Member creator,
@@ -257,14 +247,14 @@ public class Project extends BaseEntity {
 
     public String getCategoryDisplayName() {
         if (projectCategory == null) {
-            return null;
+            return ProjectCategory.ETC.getDisplayName();
         }
         return projectCategory.getDisplayName();
     }
 
     public String getCategoryCode() {
         if (projectCategory == null) {
-            return null;
+            return ProjectCategory.ETC.name();
         }
         return projectCategory.name();
     }
