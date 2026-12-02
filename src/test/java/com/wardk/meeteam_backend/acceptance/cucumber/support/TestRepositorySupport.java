@@ -1,6 +1,7 @@
 package com.wardk.meeteam_backend.acceptance.cucumber.support;
 
 import com.wardk.meeteam_backend.domain.application.repository.ProjectApplicationRepository;
+import com.wardk.meeteam_backend.domain.job.repository.JobPositionRepository;
 import com.wardk.meeteam_backend.domain.member.repository.MemberRepository;
 import com.wardk.meeteam_backend.domain.notification.repository.NotificationRepository;
 import com.wardk.meeteam_backend.domain.project.repository.ProjectRepository;
@@ -10,7 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Repository 통합 진입점 (Facade)
+ * Repository 통합 진입점 (Facade).
+ * Step에서 검증 목적으로 DB 상태를 직접 조회할 때 사용한다.
  */
 @Component
 public class TestRepositorySupport {
@@ -32,6 +34,9 @@ public class TestRepositorySupport {
 
     @Autowired
     private NotificationRepository notificationRepository;
+
+    @Autowired
+    private JobPositionRepository jobPositionRepository;
 
     public MemberRepository member() {
         return memberRepository;
@@ -55,5 +60,9 @@ public class TestRepositorySupport {
 
     public NotificationRepository notification() {
         return notificationRepository;
+    }
+
+    public JobPositionRepository jobPosition() {
+        return jobPositionRepository;
     }
 }
