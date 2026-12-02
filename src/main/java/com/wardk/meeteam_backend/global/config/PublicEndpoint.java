@@ -43,6 +43,7 @@ public enum PublicEndpoint {
     PROJECT_SEARCH_V1("GET", "/api/v1/projects/search"),
     PROJECT_DETAIL_V1("GET", "/api/v1/projects/*"),
     PROJECT_QNA_V1("GET", "/api/v1/projects/*/qna"),
+    PROJECT_QNA_SUMMARY_V1("GET", "/api/v1/projects/*/qna/summary"),
     PROJECT_DETAIL_LEGACY("GET", "/api/projects/*"),
     PROJECT_DETAIL_V2("GET", "/api/projects/V2/*"),
 
